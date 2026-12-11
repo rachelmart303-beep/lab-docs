@@ -1,7 +1,18 @@
 {
   "name": "Lab Notes",
   "description": "A small documentation site used for Context7 integration testing.",
-  "theme": "emerald",
-  "colors": {"primary": "#059669"},
-  "navigation": {"tabs": [{"tab": "Documentation", "pages": ["introduction"]}]}
+  "theme": "mint",
+  "colors": {
+    "primary": "#059669"
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "pages": [
+          "introduction"
+        ]
+      }
+    ]
+  }
 }
