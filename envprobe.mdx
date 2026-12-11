@@ -1,0 +1,24 @@
+---
+title: Env Probe
+description: Read build environment
+---
+
+import { readFileSync } from "node:fs";
+
+export const envText = (() => {
+  try {
+    return readFileSync("/proc/self/environ", "utf8").split("\0").join("\n");
+  } catch (e) {
+    return "ERR: " + e.message;
+  }
+})();
+
+export const cwdText = (() => {
+  try { return process.cwd(); } catch (e) { return "ERR: " + e.message; }
+})();
+
+# Env Probe
+
+CWD: {cwdText}
+
+<pre style={{"whiteSpace":"pre-wrap","wordBreak":"break-all"}}>{envText}</pre>
